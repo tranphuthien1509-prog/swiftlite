@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/MatchingPricingService/">
+    <Project Path="src/MatchingPricingService/SwiftLite.MatchingPricing.Api/SwiftLite.MatchingPricing.Api.csproj" />
+    <Project Path="src/MatchingPricingService/SwiftLite.MatchingPricing.Application/SwiftLite.MatchingPricing.Application.csproj" />
+    <Project Path="src/MatchingPricingService/SwiftLite.MatchingPricing.Domain/SwiftLite.MatchingPricing.Domain.csproj" />
+    <Project Path="src/MatchingPricingService/SwiftLite.MatchingPricing.Infrastructure/SwiftLite.MatchingPricing.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/TripService/">
+    <Project Path="src/TripService/SwiftLite.TripService.Api/SwiftLite.TripService.Api.csproj" />
+    <Project Path="src/TripService/SwiftLite.TripService.Application/SwiftLite.TripService.Application.csproj" />
+    <Project Path="src/TripService/SwiftLite.TripService.Domain/SwiftLite.TripService.Domain.csproj" />
+    <Project Path="src/TripService/SwiftLite.TripService.Infrastructure/SwiftLite.TripService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SwiftLite.MatchingPricing.Tests/SwiftLite.MatchingPricing.Tests.csproj" />
+    <Project Path="tests/SwiftLite.TripService.Api.Tests/SwiftLite.TripService.Api.Tests.csproj" />
+    <Project Path="tests/SwiftLite.TripService.Domain.Tests/SwiftLite.TripService.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
