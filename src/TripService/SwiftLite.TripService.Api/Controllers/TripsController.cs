@@ -1,3 +1,4 @@
+
 using Microsoft.AspNetCore.Mvc;
 using SwiftLite.TripService.Application.DTOs;
 using SwiftLite.TripService.Application.Services;
@@ -15,6 +16,7 @@ public class TripsController : ControllerBase
         _tripService = tripService;
     }
 
+    // Create a new trip
     [HttpPost]
     public async Task<IActionResult> CreateTrip(
         [FromBody] CreateTripRequest request)
@@ -23,6 +25,8 @@ public class TripsController : ControllerBase
 
         return StatusCode(StatusCodes.Status201Created, trip);
     }
+
+    // Get trip by ID
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetTripById(Guid id)
     {
@@ -39,7 +43,7 @@ public class TripsController : ControllerBase
         return Ok(trip);
     }
 
-
+    // Update trip status
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateTripStatus(
         Guid id,
@@ -68,40 +72,82 @@ public class TripsController : ControllerBase
         }
     }
 
+    // Customer accepts price
     [HttpPost("{id:guid}/accept-price")]
-public async Task<IActionResult> AcceptPrice(Guid id)
-{
-    try
+    public async Task<IActionResult> AcceptPrice(Guid id)
     {
-        var trip = await _tripService.AcceptPriceAsync(id);
+        try
+        {
+            var trip = await _tripService.AcceptPriceAsync(id);
 
-        if (trip == null)
-            return NotFound(new { message = "Trip not found." });
+            if (trip == null)
+                return NotFound(new { message = "Trip not found." });
 
-        return Ok(trip);
+            return Ok(trip);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
-    catch (InvalidOperationException ex)
+
+    // Customer rejects price
+    [HttpPost("{id:guid}/reject-price")]
+    public async Task<IActionResult> RejectPrice(Guid id)
     {
-        return BadRequest(new { message = ex.Message });
-    }
-}
+        try
+        {
+            var trip = await _tripService.RejectPriceAsync(id);
 
-[HttpPost("{id:guid}/reject-price")]
-public async Task<IActionResult> RejectPrice(Guid id)
-{
-    try
+            if (trip == null)
+                return NotFound(new { message = "Trip not found." });
+
+            return Ok(trip);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    // Driver accepts assigned trip
+    [HttpPost("{id:guid}/driver-accept")]
+    public async Task<IActionResult> DriverAcceptTrip(Guid id)
     {
-        var trip = await _tripService.RejectPriceAsync(id);
+        try
+        {
+            var trip = await _tripService.DriverAcceptTripAsync(id);
 
-        if (trip == null)
-            return NotFound(new { message = "Trip not found." });
+            if (trip == null)
+                return NotFound(new { message = "Trip not found." });
 
-        return Ok(trip);
+            return Ok(trip);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
-    catch (InvalidOperationException ex)
+
+    // Driver rejects assigned trip
+    [HttpPost("{id:guid}/driver-reject")]
+    public async Task<IActionResult> DriverRejectTrip(Guid id)
     {
-        return BadRequest(new { message = ex.Message });
-    }
-}
+        try
+        {
+            var trip = await _tripService.RejectDriverAsync(id);
 
+            if (trip == null)
+                return NotFound(new { message = "Trip not found." });
+
+            return Ok(trip);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new
+            {
+                message = ex.Message
+            });
+        }
+    }
 }

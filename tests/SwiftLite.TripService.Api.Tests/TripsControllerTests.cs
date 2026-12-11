@@ -14,8 +14,7 @@ public class TripsControllerTests
     private readonly HttpClient _client;
     private readonly CustomWebApplicationFactory _factory;
 
-    public TripsControllerTests(
-        CustomWebApplicationFactory factory)
+    public TripsControllerTests(CustomWebApplicationFactory factory)
     {
         _factory = factory;
         _client = factory.CreateClient();
@@ -47,7 +46,11 @@ public class TripsControllerTests
         var request = new
         {
             pickupAddress = "Ben Thanh Market",
-            destinationAddress = "Tan Son Nhat Airport"
+            destinationAddress = "Tan Son Nhat Airport",
+            pickupLatitude = 10.7721,
+            pickupLongitude = 106.6983,
+            destinationLatitude = 10.8188,
+            destinationLongitude = 106.6519
         };
 
         // Act
@@ -80,13 +83,16 @@ public class TripsControllerTests
         Assert.NotNull(savedTrip);
         Assert.Equal("Ben Thanh Market", savedTrip.PickupAddress);
         Assert.Equal("Tan Son Nhat Airport", savedTrip.DestinationAddress);
+        Assert.True(savedTrip.EstimatedDistanceKm > 0);
+        Assert.True(savedTrip.EstimatedTimeMinutes > 0);
+        Assert.Equal(150000m, savedTrip.EstimatedFare);
     }
 
     [Fact]
     public async Task GetTrip_ShouldReturnOk_WhenTripExists()
     {
-
         await ClearTripsAsync();
+
         // Arrange
         var trip = await CreateTripAsync();
 
@@ -122,8 +128,6 @@ public class TripsControllerTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-   
-    
     [Fact]
     public async Task UpdateTripStatus_ShouldReturnOk_WhenTransitionIsValid()
     {
@@ -158,12 +162,17 @@ public class TripsControllerTests
         Assert.NotNull(result);
         Assert.Equal(1, result.Status);
     }
+
     private async Task<TripResponse> CreateTripAsync()
     {
         var request = new
         {
             pickupAddress = "Ben Thanh Market",
-            destinationAddress = "Tan Son Nhat Airport"
+            destinationAddress = "Tan Son Nhat Airport",
+            pickupLatitude = 10.7721,
+            pickupLongitude = 106.6983,
+            destinationLatitude = 10.8188,
+            destinationLongitude = 106.6519
         };
 
         var response = await _client.PostAsJsonAsync(
@@ -181,7 +190,6 @@ public class TripsControllerTests
         return trip;
     }
 
-
     private async Task ClearTripsAsync()
     {
         using var scope = _factory.Services.CreateScope();
@@ -191,7 +199,6 @@ public class TripsControllerTests
 
         await dbContext.Trips.ExecuteDeleteAsync();
     }
-
 
     private class TripResponse
     {

@@ -71,7 +71,8 @@ public class MongoDriverRepository : IDriverRepository
 
             var driver = new Driver(
                 document["fullName"].AsString,
-                driverLocation);
+                driverLocation,
+                document["_id"].ToString());
 
             driver.UpdateStatus(DriverStatus.Available);
 
@@ -80,4 +81,63 @@ public class MongoDriverRepository : IDriverRepository
 
         return result;
     }
+
+
+    public async Task<Driver> AddAsync(Driver driver)
+    {
+        ArgumentNullException.ThrowIfNull(driver);
+
+        var mongoId = ObjectId.GenerateNewId();
+
+        var document = new BsonDocument
+        {
+            { "_id", mongoId },
+            { "fullName", driver.FullName },
+            { "status", driver.Status.ToString() },
+            { "location", new BsonDocument
+                {
+                    { "type", "Point" },
+                    { "coordinates", new BsonArray
+                        {
+                            driver.Location.Longitude,
+                            driver.Location.Latitude
+                        }
+                    }
+                }
+            }
+        };
+
+        await _drivers.InsertOneAsync(document);
+
+        return new Driver(
+            driver.FullName,
+            driver.Location,
+            mongoId.ToString()
+        )
+        {
+            // Không cần khởi tạo thêm thuộc tính ở đây.
+        };
+    }
+    public async Task<bool> TryUpdateStatusAsync(
+    string driverId,
+    DriverStatus expectedStatus,
+    DriverStatus newStatus)
+{
+    if (!ObjectId.TryParse(driverId, out var objectId))
+        return false;
+
+    var filter = Builders<BsonDocument>.Filter.And(
+        Builders<BsonDocument>.Filter.Eq("_id", objectId),
+        Builders<BsonDocument>.Filter.Eq(
+            "status",
+            expectedStatus.ToString())
+    );
+
+    var update = Builders<BsonDocument>.Update
+        .Set("status", newStatus.ToString());
+
+    var result = await _drivers.UpdateOneAsync(filter, update);
+
+    return result.ModifiedCount == 1;
+}
 }

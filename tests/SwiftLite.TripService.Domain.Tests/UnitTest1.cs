@@ -8,13 +8,13 @@ public class TripTests
     [Fact]
     public void UpdateStatus_FromRequestedToDriverAccepted_ShouldSucceed()
     {
-        // Arrange
         var trip = new Trip("Quận 1", "Quận 7");
+
         trip.AcceptPrice();
-        // Act
+        trip.AssignDriver("driver-001", "Nguyen Van A");
+
         trip.UpdateStatus(TripStatus.DriverAccepted);
 
-        // Assert
         Assert.Equal(TripStatus.DriverAccepted, trip.Status);
     }
 
@@ -56,10 +56,11 @@ public class TripTests
     [Fact]
     public void UpdateStatus_ThroughCompleteTripLifecycle_ShouldSucceed()
     {
-        // Arrange
         var trip = new Trip("Quận 1", "Quận 7");
+
         trip.AcceptPrice();
-        // Act
+        trip.AssignDriver("driver-001", "Nguyen Van A");
+
         trip.UpdateStatus(TripStatus.DriverAccepted);
         trip.UpdateStatus(TripStatus.EnRoute);
         trip.UpdateStatus(TripStatus.PickedUp);
@@ -67,7 +68,6 @@ public class TripTests
         trip.UpdateStatus(TripStatus.PaymentPending);
         trip.UpdateStatus(TripStatus.Paid);
 
-        // Assert
         Assert.Equal(TripStatus.Paid, trip.Status);
     }
 
@@ -76,27 +76,34 @@ public class TripTests
     {
         var trip = new Trip("Ben Thanh", "Tan Son Nhat");
         int maxRejections = 3;
-        trip.AcceptPrice();
-        trip.RegisterDriverRejection(maxRejections);
-        trip.RegisterDriverRejection(maxRejections);
-        trip.RegisterDriverRejection(maxRejections);
 
-        Assert.Equal(3, trip.DriverRejectionCount);
+        trip.AcceptPrice();
+
+        for (int i = 0; i < 2; i++)
+        {
+            trip.AssignDriver($"driver-{i}", $"Driver {i}");
+            trip.RegisterDriverRejection(maxRejections);
+        }
+
+        Assert.Equal(2, trip.DriverRejectionCount);
         Assert.Equal(TripStatus.Requested, trip.Status);
     }
 
     [Fact]
-    public void RegisterDriverRejection_ShouldFailTrip_WhenRejectionsExceedLimit()
+    public void RegisterDriverRejection_ShouldFailTrip_WhenRejectionsReachLimit()
     {
         var trip = new Trip("Ben Thanh", "Tan Son Nhat");
         int maxRejections = 3;
-        trip.AcceptPrice();
-        trip.RegisterDriverRejection(maxRejections);
-        trip.RegisterDriverRejection(maxRejections);
-        trip.RegisterDriverRejection(maxRejections);
-        trip.RegisterDriverRejection(maxRejections);
 
-        Assert.Equal(4, trip.DriverRejectionCount);
+        trip.AcceptPrice();
+
+        for (int i = 0; i < 3; i++)
+        {
+            trip.AssignDriver($"driver-{i}", $"Driver {i}");
+            trip.RegisterDriverRejection(maxRejections);
+        }
+
+        Assert.Equal(3, trip.DriverRejectionCount);
         Assert.Equal(TripStatus.Failed, trip.Status);
     }
 
@@ -142,18 +149,20 @@ public void UpdateStatus_ShouldThrow_WhenPriceNotAccepted()
     }
 
     [Fact]
-    public void RegisterDriverRejection_ShouldFail_WhenRejectionsExceedLimit()
+    public void RegisterDriverRejection_ShouldFail_WhenRejectionsReachLimit()
     {
         var trip = new Trip("UEH", "Airport");
+
         trip.AcceptPrice();
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 3; i++)
         {
+            trip.AssignDriver($"driver-{i}", $"Driver {i}");
             trip.RegisterDriverRejection(3);
         }
 
         Assert.Equal(TripStatus.Failed, trip.Status);
-        Assert.Equal(4, trip.DriverRejectionCount);
+        Assert.Equal(3, trip.DriverRejectionCount);
     }
     
 }

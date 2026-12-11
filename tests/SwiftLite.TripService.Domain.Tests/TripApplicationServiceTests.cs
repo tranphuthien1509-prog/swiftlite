@@ -1,22 +1,35 @@
+
 using Moq;
 using SwiftLite.TripService.Application.DTOs;
 using SwiftLite.TripService.Application.Interfaces;
 using SwiftLite.TripService.Application.Services;
-using Xunit;
 using SwiftLite.TripService.Domain.Entities;
 using SwiftLite.TripService.Domain.Enums;
+using Xunit;
 
 namespace SwiftLite.TripService.Domain.Tests;
 
 public class TripApplicationServiceTests
 {
     private readonly Mock<ITripRepository> _repositoryMock;
+    private readonly Mock<IMatchingService> _matchingServiceMock;
+    private readonly Mock<ITripPricingService> _pricingServiceMock;
+    private readonly Mock<IOutboxService> _outboxServiceMock;
     private readonly TripApplicationService _service;
 
     public TripApplicationServiceTests()
     {
         _repositoryMock = new Mock<ITripRepository>();
-        _service = new TripApplicationService(_repositoryMock.Object);
+        _matchingServiceMock = new Mock<IMatchingService>();
+        _pricingServiceMock = new Mock<ITripPricingService>();
+        _outboxServiceMock = new Mock<IOutboxService>();
+
+        _service = new TripApplicationService(
+            _repositoryMock.Object,
+            _matchingServiceMock.Object,
+            _pricingServiceMock.Object,
+            _outboxServiceMock.Object
+        );
     }
 
     [Fact]
@@ -26,8 +39,18 @@ public class TripApplicationServiceTests
         var request = new CreateTripRequest
         {
             PickupAddress = "Ben Thanh Market",
-            DestinationAddress = "Tan Son Nhat Airport"
+            DestinationAddress = "Tan Son Nhat Airport",
+            PickupLatitude = 10.7721,
+            PickupLongitude = 106.6983,
+            DestinationLatitude = 10.8188,
+            DestinationLongitude = 106.6519
         };
+
+        _pricingServiceMock
+            .Setup(x => x.CalculateQuoteAsync(
+                It.IsAny<double>(),
+                It.IsAny<double>()))
+            .ReturnsAsync(150000m);
 
         // Act
         var result = await _service.CreateTripAsync(request);
@@ -36,9 +59,19 @@ public class TripApplicationServiceTests
         Assert.NotNull(result);
         Assert.Equal("Ben Thanh Market", result.PickupAddress);
         Assert.Equal("Tan Son Nhat Airport", result.DestinationAddress);
+        Assert.True(result.EstimatedDistanceKm > 0);
+        Assert.True(result.EstimatedTimeMinutes > 0);
+        Assert.Equal(150000m, result.EstimatedFare);
+
+        _pricingServiceMock.Verify(
+            x => x.CalculateQuoteAsync(
+                It.IsAny<double>(),
+                It.IsAny<double>()),
+            Times.Once
+        );
 
         _repositoryMock.Verify(
-            x => x.AddAsync(It.IsAny<SwiftLite.TripService.Domain.Entities.Trip>()),
+            x => x.AddAsync(It.IsAny<Trip>()),
             Times.Once
         );
     }
@@ -78,7 +111,10 @@ public class TripApplicationServiceTests
             "Ben Thanh Market",
             "Tan Son Nhat Airport"
         );
+
         trip.AcceptPrice();
+        trip.AssignDriver("driver-001", "Nguyen Van A");
+
         _repositoryMock
             .Setup(x => x.GetByIdAsync(trip.Id))
             .ReturnsAsync(trip);
@@ -101,6 +137,13 @@ public class TripApplicationServiceTests
         _repositoryMock.Verify(
             x => x.UpdateAsync(trip),
             Times.Once
+        );
+
+        _outboxServiceMock.Verify(
+            x => x.SaveAsync(
+                It.IsAny<string>(),
+                It.IsAny<TripPaymentRequestedEvent>()),
+            Times.Never
         );
     }
 
@@ -132,5 +175,115 @@ public class TripApplicationServiceTests
             x => x.UpdateAsync(It.IsAny<Trip>()),
             Times.Never
         );
+
+        _outboxServiceMock.Verify(
+            x => x.SaveAsync(
+                It.IsAny<string>(),
+                It.IsAny<TripPaymentRequestedEvent>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task UpdateTripStatusAsync_ShouldCreatePaymentEvent_WhenTripBecomesPaymentPending()
+    {
+        // Arrange
+        var trip = CreateDroppedOffTrip();
+
+        _repositoryMock
+            .Setup(x => x.GetByIdAsync(trip.Id))
+            .ReturnsAsync(trip);
+
+        var request = new UpdateTripStatusRequest
+        {
+            Status = TripStatus.PaymentPending
+        };
+
+        // Act
+        var result = await _service.UpdateTripStatusAsync(
+            trip.Id,
+            request
+        );
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(TripStatus.PaymentPending, result.Status);
+
+        _outboxServiceMock.Verify(
+            x => x.SaveAsync(
+                "ride.payment.requested",
+                It.Is<TripPaymentRequestedEvent>(e =>
+                    e.TripId == trip.Id &&
+                    e.Amount == 150000m &&
+                    e.Currency == "VND" &&
+                    e.IdempotencyKey == $"trip-payment-{trip.Id:N}"
+                )),
+            Times.Once
+        );
+
+        _repositoryMock.Verify(
+            x => x.UpdateAsync(trip),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task UpdateTripStatusAsync_ShouldNotCreatePaymentEvent_WhenStatusIsNotPaymentPending()
+    {
+        // Arrange
+        var trip = new Trip(
+            "Ben Thanh Market",
+            "Tan Son Nhat Airport"
+        );
+
+        trip.AcceptPrice();
+        trip.AssignDriver("driver-001", "Nguyen Van A");
+
+        _repositoryMock
+            .Setup(x => x.GetByIdAsync(trip.Id))
+            .ReturnsAsync(trip);
+
+        var request = new UpdateTripStatusRequest
+        {
+            Status = TripStatus.DriverAccepted
+        };
+
+        // Act
+        await _service.UpdateTripStatusAsync(
+            trip.Id,
+            request
+        );
+
+        // Assert
+        _outboxServiceMock.Verify(
+            x => x.SaveAsync(
+                It.IsAny<string>(),
+                It.IsAny<TripPaymentRequestedEvent>()),
+            Times.Never
+        );
+    }
+
+    private static Trip CreateDroppedOffTrip()
+    {
+        var trip = new Trip(
+            "Ben Thanh Market",
+            "Tan Son Nhat Airport"
+        );
+
+        trip.SetQuote(
+            10,
+            20,
+            150000m
+        );
+
+        trip.AcceptPrice();
+        trip.AssignDriver("driver-001", "Nguyen Van A");
+
+        trip.UpdateStatus(TripStatus.DriverAccepted);
+        trip.UpdateStatus(TripStatus.EnRoute);
+        trip.UpdateStatus(TripStatus.PickedUp);
+        trip.UpdateStatus(TripStatus.DroppedOff);
+
+        return trip;
     }
 }

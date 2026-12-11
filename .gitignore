@@ -4,3 +4,6 @@
 *.user
 *.suo
 .vscode/
+.env
+.env.*
+!.env.example
